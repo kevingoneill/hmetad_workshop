@@ -9,9 +9,8 @@ author:
   orcid: 0000-0001-7401-9802
   url: https://kevingoneill.github.io
 format: 
-  html:
-    theme: simplex
-    df-print: paged
+  live-html:
+    theme: [simplex, _resources/custom.scss]
     toc: true
     toc-depth: 4
     html-math-method: katex
@@ -23,7 +22,6 @@ execute:
   error: false
 filters:
   - custom-callout
-  - collapse-output
 custom-callout:
   exercise:
     title: Exercise
@@ -34,13 +32,37 @@ custom-callout:
     color: green
     icon-symbol: fa-lightbulb
     collapse: true
-extensions:
-  collapse-output:
-    collapse-all-outputs: true
-    summaries:
-      stdout: Output
-      stderr: Errors
-      display: Output
+engine: knitr
+webr:
+  cell-options:
+    autorun: false
+    #canvas: false
+    timelimit: 0
+    warning: false
+  render-df: paged-table
+  packages:
+    - rlang
+    - dplyr
+    - tidyr
+    - stringr
+    - ggplot2
+    - purrr
+    - RcppParallel
+    - rstan
+    - stanli
+    - brms
+    - hmetad
+    - tidybayes
+    - bayestestR
+    - logspline
+  repos:
+    - https://rcppcore.r-universe.dev
+    - https://stan-dev.r-universe.dev
+    - https://paul-buerkner.r-universe.dev
+    - https://seantalts.r-universe.dev
+    - https://repo.r-wasm.org
+  resources: _resources/hmetad_tutorial_utils.R
+resources: _resources
 knitr:
   opts_chunk:
     dev: svg
@@ -54,14 +76,13 @@ knitr:
 ##embed-resources: true
 ---
 
-```{r}
-#| include: false
-set.seed(2026)
-```
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
 
 ## Installation
 
-In order to complete the tutorial, you will need three things:
+**This tutorial is designed so that all code can be edited and run in the browser with no installation requirements or dependencies.**
+
+Optionally, if you would like to run the tutorial code locally on your computer, you will need three things:
 
 1.  A working installation of `R` (download [here](https://cloud.r-project.org){target="_blank"})
 
@@ -69,7 +90,12 @@ In order to complete the tutorial, you will need three things:
 
 3.  A working installation of the `hmetad` package (documentation [here](https://metacoglab.github.io/hmetad/){target="_blank"}).
 
-    `hmetad` depends on the `brms` package, which in turn requires a `C++` compiler and an installation of the probabilistic programming language Stan. If this is already set up on your computer, you should be able to proceed using the `R` command `install.packages("hmetad")`. If this does not work, please follow the instructions at [https://mc-stan.org/install/](https://mc-stan.org/install/){target="blank"} to get Stan running on your computer. In particular, on Windows machines, you will need to install [Rtools](https://cran.r-project.org/bin/windows/Rtools/) before installing `hmetad`.
+`hmetad` depends on the `brms` package, which in turn requires a `C++` compiler and an installation of the probabilistic programming language Stan. If this is already set up on your computer, you should be able to proceed using the `R` command `install.packages("hmetad")`. If this does not work, please follow the instructions at [https://mc-stan.org/install/](https://mc-stan.org/install/){target="blank"} to get Stan running on your computer. In particular, Windows users will need to install [Rtools](https://cran.r-project.org/bin/windows/Rtools/) before installing `hmetad`. Alternatively, this tutorial uses the `stanli` backend for `brms` (using the argument `backend = "stanli`) which doesn't require a working `C++` compiler. This code will set up `stanli` on your own computer:
+
+```r
+install.packages("stanli", repos = c("https://seantalts.r-universe.dev"))
+stanli::stanli_install()
+```
 
 ## Instructions
 
@@ -80,30 +106,26 @@ To follow the tutorial, create a blank `R` script or notebook. As you progress, 
 
 ## Setup
 
-First, we will need to start a fresh `R` session and include some necessary packages:
+First, we will need to start a fresh `R` session and include some necessary packages, as well as some helper functions for plotting:
 
-```{r}
+```{webr}
 #| cache: false
-library(tidyverse)         # for plotting and data wrangling
+library(dplyr)             # for data wrangling
+library(tidyr)             # for data wrangling
+library(ggplot2)           # for plotting
 library(hmetad)            # for confidence modeling
 library(tidybayes)         # for wrangling posteriors
 library(bayestestR)        # for significance testing
 
-options(mc.cores=parallel::detectCores())   # fit models in parallel
-```
-
-Let's also load some helper functions to make plots for us:
-
-```{r}
-#| cache: false
-source('https://github.com/metacoglab/hmetad_workshop/raw/refs/heads/main/tutorial/hmetad_tutorial_utils.R')
+set.seed(2026)             # for reproducible output
+source('_resources/hmetad_tutorial_utils.R')
 ```
 
 ## A descriptive perspective on metacognitive sensitivity
 
 One of the best ways to understand a model is to take some parameter values, simulate some data, and then to see how the simulated data changed as a function of different parameters. First, let's simulate a large  dataset with a default set of parameters (we'll use this as a reference later on):
 
-```{r}
+```{webr}
 #| label: data_simulation
 d <- sim_metad(N_trials=10000, dprime=1.5)
 d
@@ -113,7 +135,7 @@ As you can see, this function gives us a dataset with one row for each of 1,000 
 
 We are often interested in quantifying *metacognitive sensitivity*: the relationship between confidence ratings and objective performance. To see this directly, we can plot the probability of each confidence rating given a correct or incorrect decision:
 
-```{r}
+```{webr}
 #| label: correct_plot
 plot_confidence(d)
 ```
@@ -121,7 +143,7 @@ plot_confidence(d)
 From here it is easy to see that confidence ratings are generally higher for correct responses compared to incorrect responses. This is an indicator of high metacognitive sensitivity: participants are aware of when they are likely to be making a mistake.
 
 Another way to visualize metacognitive performance is to make a type 2 receiver operating characteristic (ROC) curve. This plot shows us, for each possible level of confidence `k`, the probability of making a confidence rating greater than `k` for correct and incorrect decisions. That is, we can slide a line between each confidence level, calculate the proportion of correct and incorrect responses to the right of the line, and then plot the proportions against each other:
-```{r}
+```{webr}
 #| label: roc2_plot
 plot_roc2(d)
 ```
@@ -150,7 +172,7 @@ If confidence ratings perfectly separated correct and incorrect responses, the t
 
 In order to see what might happen when metacognition is impaired, we can simulate a new dataset with reduced metacognitive efficiency, combining both simulated datasets using `bind_rows` for convenience (we'll explain what these parameters mean in more detail later on):
 
-```{r}
+```{webr}
 #| label: data_simulation_metacognition
 # label the previous dataset as "high" metacognition
 d <- d |> mutate(metacognition='high')
@@ -164,14 +186,14 @@ d_metacognition
 
 To visualize metacognitive sensitivity, let's plot confidence directly as a function of accuracy:
 
-```{r}
+```{webr}
 #| label: correct_plot_metacognition
 plot_confidence(d_metacognition, metacognition)
 ```
 
 In constrast to the previous case, when metacognitive efficiency is reduced, correct and high confidence responses are less likely, whereas incorrect but high confidence responses are more likely. Intuitively, this also means that the type 2 ROC is closer to the diagonal:
 
-```{r}
+```{webr}
 #| label: roc2_plot_metacognition
 plot_roc2(d_metacognition, metacognition)
 ```
@@ -180,7 +202,7 @@ plot_roc2(d_metacognition, metacognition)
 
 These visualizations are extremely useful in terms of getting an intuition for metacognitive performance, but unfortunately they are not perfect. In particular, these plots are sensitive not only to metacognitive efficiency, but also to task performance (measured by d') and response bias (measured by c). To get an idea of what this means, let's simulate another dataset with the same metacognitive efficiency as before but reduced task performance (again, combining both simulated datasets for convenience):
 
-```{r}
+```{webr}
 #| label: data_simulation_performance
 # label the previous dataset as "high" performance
 d <- d |> mutate(performance='high')
@@ -194,14 +216,14 @@ d_performance
 
 Again, let's plot confidence directly as a function of accuracy:
 
-```{r}
+```{webr}
 #| label: correct_plot_performance
 plot_confidence(d_performance, performance)
 ```
 
 Huh, well that's strange- just by visually comparing the distributions, the low performance distribution looks very similar to the "low metacognition" distribution from earlier! Again, correct and high confidence responses are less likely, whereas incorrect but high confidence responses are more likely. We see the same pattern for the type 2 ROC:
 
-```{r}
+```{webr}
 #| label: roc2_plot_performance
 plot_roc2(d_performance, performance)
 ```
@@ -221,12 +243,12 @@ Of course, it sounds great to be able to wave a magical statistical wand to sepa
 
 To get an intuition for how this is possible, let's instead plot the joint distribution of type 1 and type 2 responses. In this plot, the type 1 and type 2 responses are combined into a single joint response, where values on the ends of the scale correspond to different type 1 responses with high confidence, and values in the middle of the scale correspond to guesses:
 
-```{r}
+```{webr}
 #| label: joint_plot_metacognition
 plot_joint_response(d_metacognition, metacognition)
 ```
 
-```{r}
+```{webr}
 #| label: joint_plot_performance
 plot_joint_response(d_performance, performance)
 ```
@@ -235,12 +257,12 @@ Since these plots show both type 1 responses and confidence ratings, they have a
 
 Similar to the type 2 ROCs we made above, we can also make *pseudo type 1 ROCs* by sliding a threshold from the left to the right of each histogram and taking the proportion of responses to the right of the threshold:
 
-```{r}
+```{webr}
 #| label: roc1_plot_metacognition
 plot_roc1(d_metacognition, metacognition)
 ```
 
-```{r}
+```{webr}
 #| label: roc1_plot_performance
 plot_roc1(d_performance, performance)
 ```
@@ -279,6 +301,8 @@ Our goal is to model these four probabilities. To do so, we will assume that peo
 #| fig-height: 2
 #| echo: false
 #| output-fold: false
+library(tidyverse)
+library(hmetad)
 library(paletteer)
 library(ggdist)
 library(distributional)
@@ -405,7 +429,7 @@ Although we'll be focusing on the meta-d' model, we'll try to take away some gen
 ### Single-participant estimation
 To start, let's imagine we have data from just a single participant. To make things more realistic, we can simulate a new dataset with a smaller number of trials and a known set of parameters:
 
-```{r}
+```{webr}
 #| label: data_simulation_spe
 d <- sim_metad(
   N_trials=50, M=exp(-0.5),
@@ -415,14 +439,14 @@ d <- sim_metad(
 ```
 
 In order to fit the meta-d' model, we first need to know which parameters the model has, since the number of confidence thresholds depends on the number of confidence levels in our data. To do so, we can use the following code:
-```{r}
+```{webr}
 #| label: metac2_parameters
 metac2_parameters(K=3)
 ```
 
 Because the data have three levels of confidence, our model will have two confidence thresholds for each type 1 response (the parameters are named with the suffix `diff` because, technically, they define the distances between thresholds). To fit our model, then, we simply call the `fit_metad` function with an `R`-style formula for each model parameter. For now, since we have only one participant and no covariates, we can model each parameter with just a fixed intercept (`~ 1` in `R` formula syntax):
 
-```{r}
+```{webr}
 #| label: spe
 m <- fit_metad(
   bf(
@@ -434,12 +458,9 @@ m <- fit_metad(
     metac2one1diff ~ 1,
     metac2one2diff ~ 1
   ),
-  data=d
+  data=d, backend = "stanli", silent = 2
 )
-```
 
-```{r}
-#| label: spe_summary
 summary(m, prior=TRUE)
 ```
 
@@ -467,7 +488,7 @@ To see things more clearly, we can compute the histograms and ROCs implied by th
 
 For example, we can get the model predicted joint response probabilities using the function `epred_draws_metad`:
 
-```{r}
+```{webr}
 #| label: spe_prc_joint_response
 newdata <- tibble(participant=1)   ## a dataset to make predictions for
 draws <- epred_draws_metad(m, newdata)
@@ -476,20 +497,20 @@ draws
 
 Here, each row represents a single posterior sample, where `.epred` is the probability of a given type 1/type 2 response. Let's plot these probabilities against the data:
 
-```{r}
+```{webr}
 #| label: spe_prc_joint_response2
 plot_joint_response(d, draws=draws)
 ```
 
 Even if our parameter estimates aren't spot on, our prediction of the data is actually pretty good! If we like, we can also visualize the model predictions of the type 1 ROC in the same way:
 
-```{r}
+```{webr}
 #| label: spe_prc_roc1
 plot_roc1(d, draws=roc1_draws(m, newdata, bounds=TRUE))
 ```
 
 And the type 2 ROC:
-```{r}
+```{webr}
 #| label: spe_prc_roc2
 plot_roc2(d, draws=roc2_draws(m, newdata, bounds=TRUE))
 ```
@@ -502,7 +523,7 @@ Similar to before, we can see that our model actually does a reasonable job of c
 Speaking of our model predictions being vague, why might this happen? There are actually two reasons. First, our dataset is somewhat small: with just 50 trials, we only get so much statistical power to fit this participant's behavior. The other reason is that we have a lot of prior knowledge about metacognition that we aren't yet incorporating into our model.
 
 Let's check the default priors used by our model:
-```{r}
+```{webr}
 prior_summary(m)
 ```
 
@@ -520,20 +541,18 @@ This means that one would normally **not** plot the data alongside the prior. Bu
 
 To start, let's use really wide normal distributions for each parameter^[For technical reasons, `brms` cannot sample from its default flat priors]
 
-```{r}
+```{webr}
 #| label: spe_prior
 m_prior <- update(m, sample_prior='only',
                   prior=set_prior('normal(0, 5)', class='Intercept') +
                     set_prior('normal(0, 5)', class='Intercept',
                               dpar=c('dprime', 'c', metac2_parameters(K=3))))
-```
-```{r}
 summary(m_prior)
 ```
 
 This model summary confirms that all of our parameters are just normal distributions with means of `0` (the `Estimate` column) and standard deviations of `5` (the `Est.Error` column). Now let's plot our prior predicted probabilities:
 
-```{r}
+```{webr}
 #| label: spe_ppc_joint_response
 plot_joint_response(d, draws=epred_draws_metad(m_prior, newdata))
 ```
@@ -558,7 +577,7 @@ The prior standard deviation controls how *strong* this bias is. When the prior 
 
 A better strategy to start with, however, is to use whatever knowledge we happen to have about metacognition in general or our experiment in particular. For a typical psychological task, we would expect most $M$-ratios and $d'$s to be roughly between `0.5` and `2`, our $c$s to be roughly between `-1` and `1`, and the distances between confidence thresholds to be roughly between `.1` and `5`. So, let's try again, setting normal priors that have roughly these ranges:
 
-```{r}
+```{webr}
 #| label: spe_prior2
 m_prior <- update(m, sample_prior='only',
                   prior=set_prior('normal(0, 0.5)', class='Intercept') +
@@ -568,7 +587,7 @@ m_prior <- update(m, sample_prior='only',
                               dpar=metac2_parameters(K=3)))
 ```
 
-```{r}
+```{webr}
 #| label: spe_ppc_joint_response2
 plot_joint_response(d, draws=epred_draws_metad(m_prior, newdata)) 
 ```
@@ -576,11 +595,9 @@ plot_joint_response(d, draws=epred_draws_metad(m_prior, newdata))
 This prior still has a lot of uncertainty, but it is already looking much more reasonable: the prior probability of correct responses is higher than incorrect responses, and correct responses are more likely to be confident a priori. Of course, we might still want to tweak things a bit, but this is good enough for now.
 
 Now let's re-fit the model with our new priors:
-```{r}
+```{webr}
 #| label: spe_new
 m2 <- update(m_prior, sample_prior='no')
-```
-```{r}
 summary(m2)
 ```
 
@@ -588,17 +605,17 @@ Compared to our previous fit with flat priors, the parameter estimates are actua
 
 We can re-do our posterior retrodictive checks to see things more clearly:
 
-```{r}
+```{webr}
 #| label: spe_prc_new_joint_response
 plot_joint_response(d, draws=epred_draws_metad(m2, newdata)) 
 ```
 
-```{r}
+```{webr}
 #| label: spe_prc_new_roc1
 plot_roc1(d, draws=roc1_draws(m2, newdata, bounds=TRUE))
 ```
 
-```{r}
+```{webr}
 #| label: spe_prc_new_roc2
 plot_roc2(d, draws=roc2_draws(m2, newdata, bounds=TRUE))
 ```
@@ -632,7 +649,7 @@ For example, our dataset above has no guesses (i.e., responses with minimal conf
 Until now we have been concerned with fitting data for a single participant. But most of the time we are interested in fitting data from many participants who vary in terms of how well they perform the task, how efficient their metacognition is, and how frequently they are to make different responses overall. So, we can decompose the trial-level variance into within-participant variance and between-participant variance. This strategy leads to a technique with many names: hierarchical modeling, linear mixed effects modeling, multilevel modeling.
 
 Again, let's start by simulating some data. Rather than set the parameters for each participant manually, we can simulate their parameters using a normal distribution. So, we simply need to define a mean and standard deviation for each parameter:
-```{r}
+```{webr}
 #| label: data_simulation_participant
 d <- sim_metad_participant(
   N_participants=10, N_trials=50,
@@ -650,7 +667,7 @@ d
 
 #### Single-participant estimation
 Before we fit a hierarchical model, we can start by fitting each participant separately. For convenience, we'll use the same priors as before, except now we will include a predictor for the participant number (using the `R` formula `~ 1 + participant`) and put standard normal priors over the differences in parameters between participants. 
-```{r}
+```{webr}
 #| label: spe_participant
 #| warning: false
 #| error: false
@@ -668,7 +685,7 @@ m_spe <- fit_metad(
     metac2one1diff ~ 1 + participant,
     metac2one2diff ~ 1 + participant
   ),
-  data=d, init=0,
+  data=d, init=0, backend = "stanli", silent = 2,
   prior=set_prior('normal(0, 0.5)', class='Intercept') +
     set_prior('normal(1, 0.5)', class='Intercept', dpar='dprime') +
     set_prior('normal(0, 0.5)', class='Intercept', dpar='c') +
@@ -677,17 +694,16 @@ m_spe <- fit_metad(
     set_prior('normal(0, 1)', class='b') +
     set_prior('normal(0, 1)', class='b', dpar=c('dprime', 'c', metac2_parameters(K=3)))
 )
-```
 
-```{r}
 summary(m_spe)
 ```
+
 
 Because we used sum-to-zero contrast coding for participants, our model has two sets of parameters. The `Intercept` parameters reflect the average values across all participants, and the `participantX` parameters reflect the difference between the group average and participant `X`. Despite breaking our parameters down into group averages and between-participant differences, however, the parameter estimates for each participant are estimated independently.
 
 
 We can plot the estimated type 1 ROCs for each participant:
-```{r}
+```{webr}
 #| label: spe_participant_roc1
 newdata <- distinct(d, participant)
 
@@ -698,13 +714,13 @@ plot_roc1(d, participant, draws=roc1_draws(m_spe, newdata)) +
 On first glance, this looks really good! The model predictions are very close to the data, so what could possibly be wrong?
 
 To get an idea, let's resimulate our data from the same participants with the same ground truth parameter values. 
-```{r}
+```{webr}
 #| label: spe_participant_resimulate
 d2 <- resimulate(d)
 m_spe2 <- update(m_spe, newdata=aggregate_metad(d2, participant))
 ```
 
-```{r}
+```{webr}
 #| label: spe_participant_roc1_resimulate
 plot_roc1(d2, participant, draws=roc1_draws(m_spe2, newdata)) +
   facet_wrap(~ participant)
@@ -723,7 +739,7 @@ The solution is for each participant's estimates to strike a balance between the
 
 To fit the hierarchical (or multilevel) version of the model, we only need to make two changes. First, rather than simply having a coefficient for participant, we can set participant as a grouping factor using the syntax `~ 1 + (1 | participant)`, which will result in an intercept representing the group mean and an offset from the group mean for each participant. Second, instead of setting a prior directly on the differences between participants, we set a prior on the *standard deviation* of those differences:
 
-```{r}
+```{webr}
 #| label: he_participant
 #| warning: false
 #| error: false
@@ -738,7 +754,7 @@ m_he <- fit_metad(
     metac2one1diff ~ 1 + (1 | participant),
     metac2one2diff ~ 1 + (1 | participant)
   ),
-  data=d, init=0,
+  data=d, backend = "stanli", silent = 2, init=0,
   prior=set_prior('normal(0, 0.5)', class='Intercept') +
     set_prior('normal(1, 0.5)', class='Intercept', dpar='dprime') +
     set_prior('normal(0, 0.5)', class='Intercept', dpar='c') +
@@ -747,29 +763,27 @@ m_he <- fit_metad(
     set_prior('normal(0, 1)', class='sd') +
     set_prior('normal(0, 1)', class='sd', dpar=c('dprime', 'c', metac2_parameters(K=3)))
 )
-```
 
-```{r}
 summary(m_he)
 ```
 
 You can immediately see that this model output is a lot easier to read than the earlier one. It's separated into two sections: `Multilevel Hyperparameters`, which contains the estimates of the variability in parameters between participants, and `Regression Coefficients`, which in this case just shows the average parameter values across participants. But don't let that fool you---this model also contains estimates for each participant.
 
-```{r}
+```{webr}
 #| label: he_participant_roc1
 plot_roc1(d, participant, draws=roc1_draws(m_he, newdata)) +
   facet_wrap(~ participant)
 ```
 
 This model also makes it easy to obtain predictions averaging across participants:
-```{r}
+```{webr}
 #| label: he_participant_roc1_avg
 plot_roc1(d, draws=roc1_draws(m_he, tibble(.row=1), re_formula=NA))
 ```
 
 Compared to the model with independent estimates for each participant, this model seems to fit the data less well. In particular, the ROCs (and estimated parameters) for each participant are shrunk toward the group average. This effect---known as *partial pooling*---is notably stronger for outlier participants. To show that this really is a good thing, let's re-fit the hierarchical model to the resimulated data:
 
-```{r}
+```{webr}
 #| label: he_participant_resimulate
 m_he2 <- update(m_he, newdata=aggregate_metad(d2, participant))
 
@@ -812,7 +826,7 @@ The `tidybayes` package has three main functions for obtaining three kinds of mo
 ### Obtaining model parameters
 Let's start with `linpred_draws`, which takes a model object and a dataset for which to make predictions:
 
-```{r}
+```{webr}
 #| label: linpred_draws
 linpred_draws(m_he, newdata)
 ```
@@ -820,26 +834,26 @@ linpred_draws(m_he, newdata)
 As you can see, here we have a dataset with one row per posterior sample (called a draw) and per row of `newdata` (here, per participant). By default, `linpred_draws` only returns samples of the main model parameter on its latent scale, which for `hmetad` means that the column `.linpred` contains samples of $\log(M)$. 
 
 If you would like the parameters returned on their true scale (i.e., $M$ instead of $\log(M)$), you can set `transform=TRUE`:
-```{r}
+```{webr}
 #| label: linpred_draws_transform
 linpred_draws(m_he, newdata, transform=TRUE)
 ```
 
 
 If you would like other parameters as well, you can include them using the `dpar` argument:
-```{r}
+```{webr}
 #| label: linpred_draws_dpar
 linpred_draws(m_he, newdata, dpar=c('dprime', 'c'))
 ```
 
 Since it can be tedious to remember all of these arguments, the `hmetad` package includes the function `linpred_draws_metad`, which returns all model parameters on their true scale:
-```{r}
+```{webr}
 #| label: linpred_draws_metad
 linpred_draws_metad(m_he, newdata)
 ```
 
 Finally, the `re_formula` argument controls which hierarchical parameters (or *random effects*) are included in the returned output. By default, all `tidybayes` functions will use all hierarchical parameters, which in this case means that it makes unique predictions for each participant. We can ignore participant-level differences by setting `re_formula=NA`. For instance, to obtain the mean parameter estimates across all participants, we can do this:
-```{r}
+```{webr}
 #| label: linpred_draws_re_formula
 linpred_draws_metad(m_he, tibble(.row=1), re_formula=NA)
 ```
@@ -847,13 +861,13 @@ linpred_draws_metad(m_he, tibble(.row=1), re_formula=NA)
 #### Metacognitive bias
 These functions work really well for just obtaining predictions of the model parameters themselves, which give us good measures of metacognitive efficiency, type 1 sensitivity, and type 1 response bias. But you might have noticed that there are a number of different confidence criteria, making it complicated to determine a participants' metacognitive bias (i.e., their overall level of confidence). Instead of interpreting all of these confidence criteria separately, we now recommmend computing a derived measure called meta-$\Delta$:
 
-```{r}
+```{webr}
 #| label: metacognitive_bias_draws
 metacognitive_bias_draws(m_he, newdata)
 ```
 
 This gives us a separate measure of metacognitive bias for each type 1 response (indicated by the `response` column). We do this to account for possible differences in confidence for the two responses (e.g., in a detection task a participant might be over-confident in "present" responses but under-confident in "absent" responses). If we want just a single number averaged over both responses, we can set the argument `by_response=FALSE`:
-```{r}
+```{webr}
 #| label: metacognitive_bias_draws_response
 metacognitive_bias_draws(m_he, newdata, by_response=FALSE)
 ```
@@ -863,21 +877,21 @@ Note that these measures are defined in standardized units, such that $0$ repres
 
 ### Obtaining posterior summaries
 Of course it can be helpful to have a tidy dataset containing all of our posterior draws. But we will almost always want to summarize our posterior to share our results with others. In particular, we will want a measure of central tendency (i.e., mean, median, or mode) and some measure of uncertainty (i.e., posterior quantiles or highest density intervals). To get any of these, `tidybayes` includes a function named `[point]_[interval]`. For example, to get posterior medians and 95% quantiles, we can use `median_qi`:
-```{r}
+```{webr}
 #| label: linpred_draws_median_qi
 linpred_draws_metad(m_he, tibble(.row=1), re_formula=NA) |>
   median_qi()
 ```
 
 Alternatively, for an easier-to-read output, we can use the `pivot_longer` argument to `linpred_draws_metad` and then explicitly name the column to summarize in `median_qi`:
-```{r}
+```{webr}
 #| label: linpred_draws_longer
 linpred_draws_metad(m_he, tibble(.row=1), re_formula=NA, pivot_longer=TRUE) |>
   median_qi(.value)
 ```
 
 Yet another alternative is, instead of the `_draws` functions, to use the `_rvar` variant, which only has one row for the full posterior and displays the posterior mean and standard deviation by default:
-```{r}
+```{webr}
 #| label: linpred_rvars
 linpred_rvars_metad(m_he, tibble(.row=1), re_formula=NA, pivot_longer=TRUE)
 ```
@@ -888,7 +902,7 @@ linpred_rvars_metad(m_he, tibble(.row=1), re_formula=NA, pivot_longer=TRUE)
 ### Obtaining predicted probabilities
 The next kind of posterior we would like is a posterior over the predicted probabilities of the type 1 and type 2 responses, which can be obtained using `epred_draws`. Thankfully, this works just like the `linpred_draws` function:
 
-```{r}
+```{webr}
 #| label: epred_draws
 epred_draws(m_he, newdata) |>
   median_qi(.epred)
@@ -896,7 +910,7 @@ epred_draws(m_he, newdata) |>
 
 Here, the `.epred` column contains the probability that a given participant makes a given response with a given level of confidence for a given stimulus. For models fitted with `hmetad`, this is not incredibly helpful because it includes a single column `.category` which labels the stimulus and the joint type 1/type 2 response. To get a more useful output, we can use `epred_draws_metad`:
 
-```{r}
+```{webr}
 #| label: epred_draws_metad
 epred_draws_metad(m_he, newdata) |>
   median_qi(.epred)
@@ -907,7 +921,7 @@ As we have already seen in the tutorial above, this is very useful for doing pri
 #### Mean confidence
 First, if we know the probability of a given type 1 and type 2 response, we can compute model predictions of mean confidence^[Note that it is preferable to compute meta-$\Delta$ instead of mean confidence as a measure of metacognitive bias, since mean confidence is confounded by type 1 performance.]:
 
-```{r}
+```{webr}
 #| label: mean_confidence_draws
 mean_confidence_draws(m_he, newdata) |>
   median_qi(.epred)
@@ -915,14 +929,14 @@ mean_confidence_draws(m_he, newdata) |>
 
 Conveniently, this provides estimates of mean confidence on the actual confidence scale used by participants. By default, this gives us a separate prediction for each `stimulus` and each type 1 `response`. If we like, we can also make predictions averaging over stimulus (`by_stimulus=FALSE`), responses (`by_response=FALSE`), or both:
 
-```{r}
+```{webr}
 #| label: mean_confidence_draws_avg
 mean_confidence_draws(m_he, newdata, by_stimulus=FALSE, by_response=FALSE) |>
   median_qi(.epred)
 ```
 
 Finally, we can also get predictions by accuracy as a data-driven index of metacognitive sensitivity^[Again, it is preferable to use $M$-ratio because difference in mean confidence is confounded by type 1 performance]:
-```{r}
+```{webr}
 #| label: mean_confidence_draws_correct
 mean_confidence_draws(m_he, newdata, by_correct=TRUE) |>
   median_qi(.epred)
@@ -932,14 +946,14 @@ mean_confidence_draws(m_he, newdata, by_correct=TRUE) |>
 #### Receiver operating characteristic curves
 As we have already seen above, we can also use similar functions to get the type 1 ROC:
 
-```{r}
+```{webr}
 #| label: roc1_draws
 roc1_draws(m_he, newdata) |>
   median_qi(p_hit, p_fa)
 ```
 
 And the type 2 ROC:
-```{r}
+```{webr}
 #| label: roc2_draws
 roc2_draws(m_he, newdata) |>
   median_qi(p_hit2, p_fa2)
@@ -950,7 +964,7 @@ roc2_draws(m_he, newdata) |>
 ### Obtaining simulated data
 The last kind of posterior distribution we can obtain is a posterior over *simulated data*. That is, given our fitted model parameters (and our uncertainty in them), we can directly simulate data with the `predicted_draws` function. Importantly, to use this function, we need to include a column `N` in `newdata` which represents the number of trials to simulate:
 
-```{r}
+```{webr}
 #| label: predicted_draws
 newdata |>
   mutate(N=100) |>
@@ -959,7 +973,7 @@ newdata |>
 ```
 
 In this output, the `.prediction` column contains the simulated number of trials with the corresponding stimulus and type 1/type 2 response. As with `epred_draws`, it is usually more convenient to use the corresponding `hmetad` function `predicted_draws_metad`:
-```{r}
+```{webr}
 #| label: predicted_draws_metad
 newdata |>
   mutate(N=100) |>
@@ -983,7 +997,7 @@ Thankfully, regardless of which measure you are interested in, the `hmetad` pack
 Now that we know how to get model predictions, the last thing we will likely need to do in a research project is to compare our model predictions under different conditions.
 
 To demonstrate this, we will require a dataset with within-participant conditions:
-```{r}
+```{webr}
 #| label: sim_participant_condition
 d <- sim_metad_participant_condition(
   N_participants=20, N_trials=200,
@@ -994,7 +1008,7 @@ d
 ```
 
 Next, we'll fit another hierarchical model, but this time with group-level and participant-level effects of condition^[For now, we'll just use the same priors as before, except with additional standard normal priors over our coefficients] (note that this model will likely take some time to fit):
-```{r}
+```{webr}
 #| label: fit_participant_condition
 #| warning: false
 #| error: false
@@ -1010,7 +1024,7 @@ m <- fit_metad(
     metac2one2diff ~ condition + (condition | participant),
     metac2one3diff ~ condition + (condition | participant)
   ),
-  data=d, init=0,
+  data=d, backend = "stanli", silent = 2, init=0,
   prior=set_prior('normal(0, 0.5)', class='Intercept') +
     set_prior('normal(1, 0.5)', class='Intercept', dpar='dprime') +
     set_prior('normal(0, 0.5)', class='Intercept', dpar='c') +
@@ -1031,7 +1045,7 @@ But what do these coefficients actually correspond to? And how do we know whethe
 
 ### Contrasts and comparisons
 To find out, let's get model predictions of our parameters for each condition, averaging over participants:
-```{r}
+```{webr}
 #| label: epred_draws_metad_condition
 newdata <- d |> distinct(condition)
 
@@ -1040,7 +1054,7 @@ draws
 ```
 
 To compare model parameters across the conditions, we can use the `tidybayes` function `compare_levels`:
-```{r}
+```{webr}
 #| label: compare_levels
 draws |>
   compare_levels(.value, by=condition) |>
@@ -1051,7 +1065,7 @@ Comparing the contrasts to our model summary above, we can determine that the mo
 
 If we want, we can go through this same process looking at each participant individually:
 
-```{r}
+```{webr}
 #| label: compare_levels_participant
 newdata <- d |> distinct(participant, condition)
 
@@ -1084,13 +1098,13 @@ Second, even if Bayes Factors are sensitive to the choice of prior, the posterio
 
 
 As a result, we'll need to know what kind of differences we expected under our prior distribution. So, let's run a quick model ignoring the data:
-```{r}
+```{webr}
 #| label: prior_participant_condition
 m.prior <- update(m, sample_prior='only')
 ```
 
 Now, all we have to do is pull out whatever difference we would like to compute from both our prior and our posterior, then compare them against each other. First, let's just get our model coefficients (here I'm using `tidybayes::gather_draws` to directly extract the model coefficients---you can get the same results by computing the contrasts manually as we did above):
-```{r}
+```{webr}
 #| label: gather_draws
 draws.post <- gather_draws(m, `b(_.+)*_condition2`, regex=TRUE)
 draws.prior <- gather_draws(m.prior, `b(_.+)*_condition2`, regex=TRUE)
@@ -1098,7 +1112,7 @@ draws.post
 ```
 
 Next, we want to join these data frames together:
-```{r}
+```{webr}
 #| label: join_prior_posterior
 draws <- draws.prior |>
   rename(.prior=.value) |>
@@ -1107,7 +1121,7 @@ draws
 ```
 
 Finally, we simply have to call `bayestestR::bf_pointnull` to calculate a Bayes Factor:
-```{r}
+```{webr}
 #| label: bayes_factor
 draws |>
   mutate(BF=as.numeric(bf_pointnull(.value, .prior))) |>
