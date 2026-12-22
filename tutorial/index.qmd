@@ -119,6 +119,9 @@ library(bayestestR)        # for significance testing
 
 set.seed(2026)             # for reproducible output
 source('_resources/hmetad_tutorial_utils.R')
+
+# use this code for loading utilities locally
+# source('https://github.com/kevingoneill/hmetad_workshop/raw/refs/heads/main/tutorial/_resources/hmetad_tutorial_utils.R')
 ```
 
 ## A descriptive perspective on metacognitive sensitivity
