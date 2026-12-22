@@ -121,7 +121,7 @@ set.seed(2026)             # for reproducible output
 source('_resources/hmetad_tutorial_utils.R')
 
 # use this code for loading utilities locally
-# source('https://github.com/kevingoneill/hmetad_workshop/raw/refs/heads/main/tutorial/_resources/hmetad_tutorial_utils.R')
+# source('https://github.com/metacoglab/hmetad_workshop/raw/refs/heads/main/tutorial/_resources/hmetad_tutorial_utils.R')
 ```
 
 ## A descriptive perspective on metacognitive sensitivity
@@ -131,7 +131,7 @@ One of the best ways to understand a model is to take some parameter values, sim
 ```{webr}
 #| label: data_simulation
 d <- sim_metad(N_trials=10000, dprime=1.5)
-d
+head(d)
 ```
 
 As you can see, this function gives us a dataset with one row for each of 1,000 trials, the `stimulus` that was presented on that trial (`0` or `1`), the simulated type 1 `response` (`0` or `1`), and the simulated `confidence` level (`1`, `2`, `3`, or `4`), along with the parameter values used to simulate the data.^[Note that the simulated data are sorted by stimulus, response, and confidence. Since we are not modeling effects on confidence over time, this will not matter to us.]
